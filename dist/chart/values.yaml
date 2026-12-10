@@ -270,7 +270,7 @@ frontend:
   serviceAccountName: jit-access-frontend
 
   ingress:
-    enable: true
+    enable: false
     annotations: []
     className: ""
     tls:

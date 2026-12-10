@@ -99,7 +99,11 @@ spec:
         command:
         - /manager
         env:
-{{- if or .Values.manager.env (and (kindIs "map" .Values.manager.envOverrides) (not (empty .Values.manager.envOverrides))) }}
+          {{- if and .Values.frontend.enable (not .Values.frontend.impersonation.enable) }}
+          - name: FRONTEND_SERVICE_ACCOUNT_NAME
+            value: {{ .Values.frontend.serviceAccountName }}
+          {{- end }}
+          {{- if or .Values.manager.env (and (kindIs "map" .Values.manager.envOverrides) (not (empty .Values.manager.envOverrides))) }}
           {{- if .Values.manager.env }}
           {{- toYaml .Values.manager.env | nindent 10 }}
           {{- end }}
@@ -110,7 +114,9 @@ spec:
           {{ end }}
           {{- end }}
           {{- else }}
+          {{- if not (and .Values.frontend.enable (not .Values.frontend.impersonation.enable)) }}
           []
+          {{- end }}
           {{- end }}
         image: "{{ .Values.manager.image.repository }}{{- if not (contains "@" .Values.manager.image.repository) }}:{{ .Values.manager.image.tag | default .Chart.AppVersion }}{{- end }}"
         {{- with .Values.manager.image.pullPolicy }}
