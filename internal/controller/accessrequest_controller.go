@@ -98,6 +98,16 @@ func (r *AccessRequestReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		return fmt.Errorf("failed to add index for requestRef: %w", err)
 	}
 
+	if err := indexer.IndexField(ctx, &v1alpha1.AccessResponse{}, "spec.approver",
+		func(obj client.Object) []string {
+			if myObj, ok := obj.(*v1alpha1.AccessResponse); ok {
+				return []string{myObj.Spec.Approver}
+			}
+			return nil
+		}); err != nil {
+		return fmt.Errorf("failed to add index for approver: %w", err)
+	}
+
 	eventFilter := predicate.Funcs{
 		CreateFunc: func(e event.CreateEvent) bool {
 			return true
