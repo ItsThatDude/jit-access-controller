@@ -27,15 +27,14 @@ var _ = Describe("ClusterAccessGrant Controller", func() {
 
 		BeforeEach(func() {
 			reconciler = &ClusterAccessGrantReconciler{
-				Client:   mgr.GetClient(),
-				Scheme:   scheme.Scheme,
-				Recorder: mgr.GetEventRecorder("accessgrant-controller"),
+				Client: mgr.GetClient(),
+				Scheme: scheme.Scheme,
 			}
 
 			reconciler.Processor = &processors.GrantProcessor{
 				Client:   reconciler.Client,
 				Scheme:   reconciler.Scheme,
-				Recorder: reconciler.Recorder,
+				Recorder: mgr.GetEventRecorder("accessgrant-controller"),
 			}
 		})
 

@@ -65,6 +65,7 @@ func (r *AccessRequestReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	r.Processor = &processors.RequestProcessor{
 		Client:         r.Client,
 		Scheme:         r.Scheme,
+		Recorder:       mgr.GetEventRecorder("accessrequest-controller"),
 		PolicyManager:  r.PolicyManager,
 		PolicyResolver: r.PolicyResolver,
 	}

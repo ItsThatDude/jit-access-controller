@@ -6,7 +6,6 @@ import (
 
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -19,7 +18,6 @@ import (
 type AccessGrantReconciler struct {
 	client.Client
 	Scheme    *runtime.Scheme
-	Recorder  events.EventRecorder
 	Processor *processors.GrantProcessor
 }
 
@@ -49,7 +47,7 @@ func (r *AccessGrantReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	r.Processor = &processors.GrantProcessor{
 		Client:   r.Client,
 		Scheme:   r.Scheme,
-		Recorder: r.Recorder,
+		Recorder: mgr.GetEventRecorder("accessgrant-controller"),
 	}
 
 	ctx := context.Background()

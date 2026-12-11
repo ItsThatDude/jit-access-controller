@@ -12,6 +12,7 @@ import (
 	"github.com/itsthatdude/jit-access-controller/internal/policy"
 	"github.com/itsthatdude/jit-access-controller/internal/utils"
 	"github.com/prometheus/client_golang/prometheus"
+	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
@@ -19,6 +20,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	set "k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -32,6 +34,7 @@ type RequestProcessor struct {
 	Scheme         *runtime.Scheme
 	PolicyManager  *policy.PolicyManager
 	PolicyResolver *policy.PolicyResolver
+	Recorder       events.EventRecorder
 }
 
 func (r *RequestProcessor) ReconcileRequest(ctx context.Context, obj common.AccessRequestObject) (ctrl.Result, error) {
@@ -189,8 +192,6 @@ func (r *RequestProcessor) approveRequest(
 		metrics.RolesGranted.WithLabelValues(string(obj.GetScope()), obj.GetNamespace(), obj.GetSubject(), spec.Role.Kind, spec.Role.Name).Inc()
 	}
 
-	r.updateRequestStatusMetric(obj, v1alpha1.RequestStateApproved)
-
 	if len(spec.Permissions) > 0 {
 		r.recordPermissionMetrics(obj, spec.Permissions)
 	}
@@ -270,16 +271,30 @@ func (r *RequestProcessor) handlePendingRequest(
 	}
 
 	if denied.Len() > 0 {
+		if status.State != v1alpha1.RequestStateDenied {
+			r.Recorder.Eventf(obj, nil, corev1.EventTypeWarning, "Declined", "AccessDenied",
+				"Just-in-time access denied for request %s and subject %s",
+				obj.GetName(), spec.Subject)
+		}
 		status.State = v1alpha1.RequestStateDenied
 	} else if approved.Len() >= matchedPolicy.RequiredApprovals {
 		status.State = v1alpha1.RequestStateApproved
 	}
 
-	if status.State == v1alpha1.RequestStateApproved {
-		return r.approveRequest(ctx, obj, status, approved.UnsortedList())
-	}
-
 	r.updateRequestStatusMetric(obj, status.State)
+
+	switch status.State {
+	case v1alpha1.RequestStateApproved:
+		return r.approveRequest(ctx, obj, status, approved.UnsortedList())
+	case v1alpha1.RequestStateDenied:
+		deleteThreshold := 24 * time.Hour
+		objCreated := obj.GetCreationTimestamp()
+		if !objCreated.UTC().IsZero() {
+			if time.Since(objCreated.Time) > deleteThreshold {
+				return ctrl.Result{}, r.expireRequest(ctx, obj)
+			}
+		}
+	}
 
 	if !status.RequestExpiresAt.IsZero() {
 		return ctrl.Result{RequeueAfter: time.Until(status.RequestExpiresAt.Time)}, nil

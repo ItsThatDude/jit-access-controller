@@ -60,6 +60,7 @@ var _ = Describe("AccessRequest Controller", func() {
 			Scheme:         reconciler.Scheme,
 			PolicyManager:  reconciler.PolicyManager,
 			PolicyResolver: reconciler.PolicyResolver,
+			Recorder:       mgr.GetEventRecorder("clusteraccessrequest-controller"),
 		}
 
 		reconciler.PolicyManager.Update([]common.AccessPolicyObject{policyObj})
