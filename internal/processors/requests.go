@@ -150,6 +150,10 @@ func (r *RequestProcessor) ReconcileRequest(ctx context.Context, obj common.Acce
 		return r.handlePendingRequest(ctx, obj, &policySpec, status)
 	}
 
+	if status.State == v1alpha1.RequestStateDenied {
+		return ctrl.Result{RequeueAfter: time.Until(status.RequestExpiresAt.Time) + time.Second}, nil
+	}
+
 	return ctrl.Result{}, nil
 }
 
@@ -289,7 +293,7 @@ func (r *RequestProcessor) handlePendingRequest(
 	}
 
 	if !status.RequestExpiresAt.IsZero() {
-		return ctrl.Result{RequeueAfter: time.Until(status.RequestExpiresAt.Time)}, nil
+		return ctrl.Result{RequeueAfter: time.Until(status.RequestExpiresAt.Time) + time.Second}, nil
 	}
 
 	return ctrl.Result{}, nil
