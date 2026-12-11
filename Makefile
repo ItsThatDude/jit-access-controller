@@ -175,6 +175,10 @@ docker-buildx: ## Build and push docker image for the manager for cross-platform
 	- $(CONTAINER_TOOL) buildx create --name jit-access-builder
 	$(CONTAINER_TOOL) buildx use jit-access-builder
 	- $(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) --tag ${IMG} -f Dockerfile.cross .
+	if [ -n "$(TAG)" ]; then \
+		$(CONTAINER_TOOL) tag $(IMG) $(IMG_TAGGED); \
+		$(CONTAINER_TOOL) push $(IMG_TAGGED); \
+	fi
 	- $(CONTAINER_TOOL) buildx rm jit-access-builder
 	rm Dockerfile.cross
 
