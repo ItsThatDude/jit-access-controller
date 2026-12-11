@@ -286,14 +286,6 @@ func (r *RequestProcessor) handlePendingRequest(
 	switch status.State {
 	case v1alpha1.RequestStateApproved:
 		return r.approveRequest(ctx, obj, status, approved.UnsortedList())
-	case v1alpha1.RequestStateDenied:
-		deleteThreshold := 24 * time.Hour
-		objCreated := obj.GetCreationTimestamp()
-		if !objCreated.UTC().IsZero() {
-			if time.Since(objCreated.Time) > deleteThreshold {
-				return ctrl.Result{}, r.expireRequest(ctx, obj)
-			}
-		}
 	}
 
 	if !status.RequestExpiresAt.IsZero() {
