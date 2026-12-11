@@ -58,6 +58,9 @@ func (v *AccessRequestValidator) Handle(ctx context.Context, req admission.Reque
 	}
 
 	if req.Operation == admissionv1.Create {
+		if obj.Spec.Subject == "" {
+			return admission.Denied("The subject must be set.")
+		}
 		if obj.Spec.Subject != req.UserInfo.Username {
 			return admission.Denied("The subject must be the same as the user creating the request.")
 		}
