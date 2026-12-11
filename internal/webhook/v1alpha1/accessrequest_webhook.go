@@ -18,24 +18,26 @@ import (
 // +kubebuilder:webhook:path=/validate-access-antware-xyz-v1alpha1-accessrequest,mutating=false,failurePolicy=fail,sideEffects=None,groups=access.antware.xyz,resources=accessrequests,verbs=create;update,versions=v1alpha1,name=vaccessrequest-v1alpha1.kb.io,admissionReviewVersions=v1
 
 type AccessRequestValidator struct {
-	decoder        admission.Decoder
-	client         client.Client
-	namespace      string
-	serviceAccount string
-	PolicyManager  *policy.PolicyManager
-	PolicyResolver *policy.PolicyResolver
+	decoder                admission.Decoder
+	client                 client.Client
+	namespace              string
+	serviceAccount         string
+	frontendServiceAccount string
+	PolicyManager          *policy.PolicyManager
+	PolicyResolver         *policy.PolicyResolver
 }
 
-func SetupAccessRequestWebhookWithManager(mgr ctrl.Manager, namespace, serviceAccount string, policyManager *policy.PolicyManager) {
+func SetupAccessRequestWebhookWithManager(mgr ctrl.Manager, namespace, serviceAccount string, frontendServiceAccount string, policyManager *policy.PolicyManager) {
 	mgr.GetWebhookServer().Register(
 		"/validate-access-antware-xyz-v1alpha1-accessrequest",
 		&admission.Webhook{Handler: &AccessRequestValidator{
-			decoder:        admission.NewDecoder(mgr.GetScheme()),
-			client:         mgr.GetClient(),
-			namespace:      namespace,
-			serviceAccount: serviceAccount,
-			PolicyManager:  policyManager,
-			PolicyResolver: &policy.PolicyResolver{},
+			decoder:                admission.NewDecoder(mgr.GetScheme()),
+			client:                 mgr.GetClient(),
+			namespace:              namespace,
+			serviceAccount:         serviceAccount,
+			frontendServiceAccount: frontendServiceAccount,
+			PolicyManager:          policyManager,
+			PolicyResolver:         &policy.PolicyResolver{},
 		}},
 	)
 }
@@ -52,6 +54,7 @@ func (v *AccessRequestValidator) Handle(ctx context.Context, req admission.Reque
 	}
 
 	isController := utils.IsController(v.namespace, v.serviceAccount, req.UserInfo)
+	isFrontend := utils.IsController(v.namespace, v.frontendServiceAccount, req.UserInfo)
 
 	if req.Operation == admissionv1.Update && isController {
 		return admission.Allowed("jit-access-controller-manager is allowed to update access requests")
@@ -61,11 +64,13 @@ func (v *AccessRequestValidator) Handle(ctx context.Context, req admission.Reque
 		if obj.Spec.Subject == "" {
 			return admission.Denied("The subject must be set.")
 		}
-		if obj.Spec.Subject != req.UserInfo.Username {
-			return admission.Denied("The subject must be the same as the user creating the request.")
-		}
-		if !reflect.DeepEqual(obj.Spec.Groups, req.UserInfo.Groups) {
-			return admission.Denied("The subject's groups must be the same as the user creating the request.")
+		if !isFrontend {
+			if obj.Spec.Subject != req.UserInfo.Username {
+				return admission.Denied("The subject must be the same as the user creating the request.")
+			}
+			if !reflect.DeepEqual(obj.Spec.Groups, req.UserInfo.Groups) {
+				return admission.Denied("The subject's groups must be the same as the user creating the request.")
+			}
 		}
 	}
 

@@ -18,24 +18,26 @@ import (
 // +kubebuilder:webhook:path=/validate-access-antware-xyz-v1alpha1-clusteraccessrequest,mutating=false,failurePolicy=fail,sideEffects=None,groups=access.antware.xyz,resources=clusteraccessrequests,verbs=create;update,versions=v1alpha1,name=vclusteraccessrequest-v1alpha1.kb.io,admissionReviewVersions=v1
 
 type ClusterAccessRequestValidator struct {
-	decoder        admission.Decoder
-	client         client.Client
-	namespace      string
-	serviceAccount string
-	PolicyManager  *policy.PolicyManager
-	PolicyResolver *policy.PolicyResolver
+	decoder                admission.Decoder
+	client                 client.Client
+	namespace              string
+	serviceAccount         string
+	frontendServiceAccount string
+	PolicyManager          *policy.PolicyManager
+	PolicyResolver         *policy.PolicyResolver
 }
 
-func SetupClusterAccessRequestWebhookWithManager(mgr ctrl.Manager, namespace, serviceAccount string, policyManager *policy.PolicyManager) {
+func SetupClusterAccessRequestWebhookWithManager(mgr ctrl.Manager, namespace, serviceAccount string, frontendServiceAccount string, policyManager *policy.PolicyManager) {
 	mgr.GetWebhookServer().Register(
 		"/validate-access-antware-xyz-v1alpha1-clusteraccessrequest",
 		&admission.Webhook{Handler: &ClusterAccessRequestValidator{
-			decoder:        admission.NewDecoder(mgr.GetScheme()),
-			client:         mgr.GetClient(),
-			namespace:      namespace,
-			serviceAccount: serviceAccount,
-			PolicyManager:  policyManager,
-			PolicyResolver: &policy.PolicyResolver{},
+			decoder:                admission.NewDecoder(mgr.GetScheme()),
+			client:                 mgr.GetClient(),
+			namespace:              namespace,
+			serviceAccount:         serviceAccount,
+			frontendServiceAccount: frontendServiceAccount,
+			PolicyManager:          policyManager,
+			PolicyResolver:         &policy.PolicyResolver{},
 		}},
 	)
 }
@@ -43,6 +45,7 @@ func SetupClusterAccessRequestWebhookWithManager(mgr ctrl.Manager, namespace, se
 func (v *ClusterAccessRequestValidator) Handle(ctx context.Context, req admission.Request) admission.Response {
 	obj := &accessv1alpha1.ClusterAccessRequest{}
 	isController := utils.IsController(v.namespace, v.serviceAccount, req.UserInfo)
+	isFrontend := utils.IsController(v.namespace, v.frontendServiceAccount, req.UserInfo)
 
 	if err := v.decoder.Decode(req, obj); err != nil {
 		return admission.Errored(http.StatusBadRequest, err)
@@ -60,11 +63,13 @@ func (v *ClusterAccessRequestValidator) Handle(ctx context.Context, req admissio
 		if obj.Spec.Subject == "" {
 			return admission.Denied("The subject must be set.")
 		}
-		if obj.Spec.Subject != req.UserInfo.Username {
-			return admission.Denied("The subject must be the same as the user creating the request.")
-		}
-		if !reflect.DeepEqual(obj.Spec.Groups, req.UserInfo.Groups) {
-			return admission.Denied("The subject's groups must be the same as the user creating the request.")
+		if !isFrontend {
+			if obj.Spec.Subject != req.UserInfo.Username {
+				return admission.Denied("The subject must be the same as the user creating the request.")
+			}
+			if !reflect.DeepEqual(obj.Spec.Groups, req.UserInfo.Groups) {
+				return admission.Denied("The subject's groups must be the same as the user creating the request.")
+			}
 		}
 	}
 
