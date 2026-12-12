@@ -67,6 +67,7 @@ func (r *ClusterAccessRequestReconciler) SetupWithManager(mgr ctrl.Manager) erro
 		Scheme:         r.Scheme,
 		PolicyManager:  r.PolicyManager,
 		PolicyResolver: r.PolicyResolver,
+		Recorder:       mgr.GetEventRecorder("clusteraccessrequest-controller"),
 	}
 
 	ctx := context.Background()

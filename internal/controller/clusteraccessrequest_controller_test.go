@@ -52,14 +52,13 @@ var _ = Describe("ClusterAccessRequest Controller", func() {
 			Scheme:         scheme.Scheme,
 			PolicyManager:  policy.NewPolicyManager(),
 			PolicyResolver: &policy.PolicyResolver{},
-		}
-
-		reconciler.Processor = &processors.RequestProcessor{
-			Client:         reconciler.Client,
-			Scheme:         reconciler.Scheme,
-			PolicyManager:  reconciler.PolicyManager,
-			PolicyResolver: reconciler.PolicyResolver,
-			Recorder:       mgr.GetEventRecorder("clusteraccessrequest-controller"),
+			Processor: &processors.RequestProcessor{
+				Client:         reconciler.Client,
+				Scheme:         reconciler.Scheme,
+				PolicyManager:  reconciler.PolicyManager,
+				PolicyResolver: reconciler.PolicyResolver,
+				Recorder:       mgr.GetEventRecorder("clusteraccessrequest-controller"),
+			},
 		}
 
 		reconciler.PolicyManager.Update([]common.AccessPolicyObject{policyObj})
